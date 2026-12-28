@@ -1,0 +1,25 @@
+/target
+/cache
+/node_modules
+/dist
+.DS_Store
+*.log
+
+# Local configuration, diagnostic exports and signing material
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+*.conf
+*.toml
+!Cargo.toml
+!/.cargo/config.toml
+!/tests/desktop.toml
+profiles.json
+rules.json
+*.sock
+*.zip
+__pycache__/

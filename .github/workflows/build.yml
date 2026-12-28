@@ -1,0 +1,75 @@
+name: ARM64 module
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    env:
+      CARGO_NET_RETRY: 5
+      CARGO_BUILD_JOBS: 4
+      CARGO_TERM_COLOR: never
+      RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=/src --remap-path-prefix=/home/runner=/builder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install ARM64 build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libclang-dev protobuf-compiler
+          rustup toolchain install stable --profile minimal --target aarch64-unknown-linux-musl
+          rustup default stable
+          python3 -m pip install --target "$RUNNER_TEMP/tools" ziglang==0.15.2
+          echo "$RUNNER_TEMP/tools/ziglang" >> "$GITHUB_PATH"
+          rustc --version
+          protoc --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            cache/core-target
+          key: core-${{ runner.arch }}-zig0152-${{ hashFiles('scripts/fetch.py', 'scripts/*-musl', 'core/*', 'Cargo.lock') }}
+          restore-keys: core-${{ runner.arch }}-zig0152-
+      - name: Compile patched core, test manager and package WebUI
+        run: |
+          zig version
+          ./build.sh
+          (cd dist && sha256sum -c *.zip.sha256)
+      - name: Test ZIP with isolated TUN devices
+        run: |
+          sudo modprobe tun || test -c /dev/net/tun
+          tests/container.sh
+      - name: Test WebUI with the packaged manager and core
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+          mkdir -p target/debug dist/previews
+          unzip -jo dist/*.zip 'bin/*' -d target/debug
+          node tests/web.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: easytier-magisk-arm64
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

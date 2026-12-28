@@ -1,0 +1,6 @@
+#!/bin/bash
+args=()
+for x in "$@"; do
+  [[ $x = --target=aarch64-unknown-linux-musl ]] || args+=("$x")
+done
+exec zig cc -target aarch64-linux-musl "${args[@]}"

@@ -1,0 +1,83 @@
+# Synthetic offline test data. No production networks or credentials.
+instance_name = "家庭内网"
+hostname = "android"
+dhcp = false
+ipv4 = "10.42.0.8/24"
+dhcpv6 = true
+listeners = ["udp://0.0.0.0:11010","tcp://0.0.0.0:11010"]
+mapped_listeners = ["udp://node.example:11010"]
+routes = ["192.168.80.0/24"]
+socks5_proxy = "socks5://127.0.0.1:1080"
+exit_nodes = ["10.42.0.2"]
+[network_identity]
+network_name = "home-mesh"
+network_secret = "demo-pass-network-2026"
+[secure_mode]
+enabled = true
+[[peer]]
+uri = "udp://127.0.0.1:12121"
+[[peer]]
+uri = "derp://relay.example:443"
+[[proxy_network]]
+cidr = "192.168.50.0/24"
+[[port_forward]]
+comment = "家庭 NAS"
+proto = "tcp"
+bind_addr = "127.0.0.1:8443"
+dst_addr = "10.42.0.2:443"
+[flags]
+multi_thread = true
+multi_thread_count = 2
+disable_tcp_hole_punching = true
+enable_udp_fec = true
+enable_udp_fec_kcp = true
+enable_udp_fec_quic = true
+enable_quic_proxy = true
+latency_first = true
+lazy_p2p = true
+use_smoltcp = true
+data_compress_algo = "Zstd"
+accept_dns = true
+disable_relay_data = true
+instance_recv_bps_limit = 12500000
+[dns]
+domain = "home.et.net"
+[[dns.zone]]
+origin = "lan.example"
+ttl = 300
+[[dns.zone.records]]
+name = "nas"
+type = "A"
+value = "10.42.0.2"
+ttl = 120
+[[dns.zone.records]]
+name = "studio"
+type = "A"
+value = "10.42.0.3"
+[acl.acl_v1.group]
+members = ["family"]
+[[acl.acl_v1.group.declares]]
+group_name = "family"
+group_secret = "demo-pass-group"
+[[acl.acl_v1.chains]]
+name = "家庭设备"
+enabled = true
+chain_type = 1
+default_action = 2
+[[acl.acl_v1.chains.rules]]
+name = "访问 NAS"
+protocol = 1
+priority = 100
+source_groups = ["family"]
+ports = ["443"]
+destination_ips = ["10.42.0.2"]
+action = 1
+enabled = true
+stateful = true
+[vpn_portal_config]
+enabled = true
+wireguard_listen = "0.0.0.0:51820"
+[[vpn_portal_config.clients]]
+name = "tablet"
+virtual_ip = "10.42.0.21/24"
+groups = ["family"]

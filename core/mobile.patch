@@ -1,0 +1,147 @@
+--- a/easytier-core/src/lib.rs
++++ b/easytier-core/src/lib.rs
+@@ -11,6 +11,7 @@
+ pub mod listener;
+ #[cfg(feature = "management-rpc")]
+ pub mod management;
++pub mod mobile_power;
+ pub mod packet;
+ pub mod peers;
+ pub mod process_runtime;
+--- a/easytier/src/core.rs
++++ b/easytier/src/core.rs
+@@ -1575,6 +1575,7 @@
+ }
+ 
+ pub async fn main() -> ExitCode {
++    easytier_core::mobile_power::start();
+     let locale = sys_locale::get_locale().unwrap_or_else(|| String::from("en-US"));
+     rust_i18n::set_locale(&locale);
+     setup_panic_handler();
+--- a/easytier-core/src/peers/conn/peer_conn_ping.rs
++++ b/easytier-core/src/peers/conn/peer_conn_ping.rs
+@@ -143,6 +143,9 @@
+         } else if self.tx_increase() && !self.rx_increase() {
+             // if tx increase but rx not increase, we should do pingpong more frequently
+             self.backoff_idx = 0;
++        } else if crate::mobile_power::saving() {
++            // Respect fast ping, path limits, loss and one-way traffic checks.
++            self.backoff_idx = self.max_backoff_idx;
+         }
+ 
+         self.last_throughput = (*self.throughput).clone();
+--- a/easytier-core/src/peers/conn/peer_conn.rs
++++ b/easytier-core/src/peers/conn/peer_conn.rs
+@@ -556,6 +556,10 @@
+ 
+     pub(crate) fn is_attached(&self) -> bool {
+         self.origin == PeerConnectionOrigin::Attached
++    }
++
++    pub(super) fn mobile_prunable(&self) -> bool {
++        self.is_hole_punched() || self.origin == PeerConnectionOrigin::Direct
+     }
+ 
+     pub fn is_hole_punched(&self) -> bool {
+@@ -1709,6 +1713,11 @@
+                         && !limiter.try_consume(payload_len)
+                     {
+                         continue;
++                    }
++                    if crate::mobile_power::waiting_for_data()
++                        && data_packet_payload_len(&zc_packet).is_some()
++                    {
++                        crate::mobile_power::traffic();
+                     }
+                     let Some(peer_mgr_hdr) = zc_packet.mut_peer_manager_header() else {
+                         tracing::error!(
+@@ -1806,6 +1815,9 @@
+             self.close_event_notifier.notify_close();
+             return Err(Error::SecretKeyError("retired peer session".into()));
+         }
++        if crate::mobile_power::waiting_for_data() && data_packet_payload_len(&msg).is_some() {
++            crate::mobile_power::traffic();
++        }
+         // A slow ordinary queue must not stall a shared packet dispatcher.
+         // Drop the current item (including its whole RPC batch) on overflow.
+         let result = if is_heartbeat(&msg) {
+--- a/easytier-core/src/peers/conn/peer.rs
++++ b/easytier-core/src/peers/conn/peer.rs
+@@ -340,6 +340,29 @@
+         Ok(None)
+     }
+ 
++    // Keep a measured, live path to this peer. Never assume a relay is
++    // available, and never prune a configured, inbound or attached path.
++    pub(crate) fn prune_mobile_idle(&self) {
++        let mut live: Vec<_> = self.conns.iter()
++            .filter(|c| !c.is_closed()).map(|c| c.value().clone()).collect();
++        if live.len() < 2 {
++            return;
++        }
++        live.sort_by_key(|c| (c.mobile_prunable(), conn_selection_key(c)));
++        let keep = &live[0];
++        if keep.get_stats().latency_us == 0 {
++            return;
++        }
++        for conn in &live[1..] {
++            if keep.is_closed() || !crate::mobile_power::deep() {
++                break;
++            }
++            if conn.mobile_prunable() {
++                let _ = self.close_event_sender.try_send(conn.get_conn_id());
++            }
++        }
++    }
++
+     pub async fn close_peer_conn(&self, conn_id: &PeerConnId) -> Result<(), Error> {
+         let has_key = self.conns.contains_key(conn_id);
+         if !has_key {
+--- a/easytier-core/src/peers/peer_manager.rs
++++ b/easytier-core/src/peers/peer_manager.rs
+@@ -1507,7 +1507,9 @@
+             disable_udp_hole_punching: flags.disable_udp_hole_punching,
+             disable_sym_hole_punching: flags.disable_sym_hole_punching,
+             disable_upnp: flags.disable_upnp,
+-            lazy_p2p: flags.lazy_p2p,
++            // Honour direct-only mode even while the phone is asleep.
++            lazy_p2p: flags.lazy_p2p
++                || (crate::mobile_power::saving() && !flags.p2p_only && !flags.need_p2p),
+             disable_p2p: flags.disable_p2p,
+             need_p2p: flags.need_p2p,
+         }
+@@ -2381,6 +2383,13 @@
+         let foreign_network_client = self.foreign_network_client.clone();
+         tasks.lock().await.spawn(async move {
+             loop {
++                if crate::mobile_power::deep() {
++                    for id in peers.list_peers() {
++                        if let Some(peer) = peers.get_peer_by_id(id) {
++                            peer.prune_mobile_idle();
++                        }
++                    }
++                }
+                 recent_traffic.gc(Instant::now(), |peer_id| {
+                     if let Some(peer) = peers.get_peer_by_id(peer_id) {
+                         peer.has_directly_connected_conn()
+@@ -2671,6 +2680,9 @@
+     ) -> Result<(), Error> {
+         let packet_policy = self.context.packet_policy();
+         self.mark_recent_traffic_with_policy(dst_peer_id, packet_policy);
++        if crate::mobile_power::waiting_for_data() {
++            crate::mobile_power::traffic();
++        }
+         self.check_p2p_only_before_send(dst_peer_id, packet_policy)?;
+ 
+         if msg.peer_manager_header().unwrap().packet_type == PacketType::Data as u8 {
+@@ -2834,6 +2846,10 @@
+             ip_addr
+         );
+ 
++        // Resume before route selection, including flows without a live path.
++        if crate::mobile_power::waiting_for_data() {
++            crate::mobile_power::traffic();
++        }
+         msg.fill_peer_manager_hdr(self.my_peer_id, 0, PacketType::Data as u8);
+         let filters_registered = !self.nic_packet_process_pipeline.load().is_empty();
+         let Some(mut msg) = self.run_nic_packet_process_pipeline(msg).await else {
