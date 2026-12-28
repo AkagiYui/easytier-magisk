@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     env:
+      PROTOC_INCLUDE: /usr/include
       CARGO_NET_RETRY: 5
       CARGO_BUILD_JOBS: 4
       CARGO_TERM_COLOR: never
@@ -32,7 +33,8 @@ jobs:
       - name: Install ARM64 build tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libclang-dev protobuf-compiler
+          sudo apt-get install -y --no-install-recommends libclang-dev protobuf-compiler libprotobuf-dev
+          test -r /usr/include/google/protobuf/descriptor.proto
           rustup toolchain install stable --profile minimal --target aarch64-unknown-linux-musl
           rustup default stable
           python3 -m pip install --target "$RUNNER_TEMP/tools" ziglang==0.15.2
