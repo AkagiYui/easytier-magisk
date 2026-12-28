@@ -73,7 +73,14 @@ check '10.107.1.1'
 check '10.107.2.1'
 # Missing Android power state must not break either network.
 printf '#!/bin/sh\nexit 1\n' >/system/bin/dumpsys
-call '{"op":"start","id":"'$first'"}' | grep -q '无法识别屏幕状态'
+# Initial kernel traffic (e.g. IPv6 discovery) can advance TUN counters.
+# The manager deliberately skips screen probes on a busy sample.
+for attempt in 1 2 3 4 5; do
+  state=$(call '{"op":"start","id":"'$first'"}')
+  echo "$state" | grep -q "无法识别屏幕状态" && break
+  sleep 0.2
+done
+echo "$state" | grep -q "无法识别屏幕状态"
 printf '#!/bin/sh\necho "  mWakefulness=Awake"\n' >/system/bin/dumpsys
 call '{"op":"start","id":"'$first'"}' | grep -q '"issue":""'
 check '10.107.1.1'
