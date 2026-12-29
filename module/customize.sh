@@ -1,7 +1,7 @@
 #!/system/bin/sh
-[ "$ARCH" = arm64 ] || abort "EasyTier Mobile 需要 ARM64"
+[ "$ARCH" = arm64 ] || abort "EasyTier Magisk Module 需要 ARM64"
 [ "$API" -ge 28 ] || abort "需要 Android 9 或更高版本"
-ui_print "- EasyTier Mobile · 0.3.0"
+ui_print "- EasyTier Magisk Module · 0.3.0"
 for name in easytier-manager easytier-core; do
   [ -f "$MODPATH/bin/$name" ] || abort "缺少 $name"
   set_perm "$MODPATH/bin/$name" 0 0 0755

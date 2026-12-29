@@ -1,6 +1,6 @@
 id=easytier_mobile
-name=EasyTier Mobile
+name=EasyTier Magisk Module
 version=v0.3.0
 versionCode=300
-author=EasyTier Mobile contributors
+author=EasyTier Magisk Module contributors
 description=非官方多网络客户端 · 智能省电 · Core 2.7.2 移动版 · 在模块 WebUI 中设置，首次安装默认断开

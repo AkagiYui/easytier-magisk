@@ -1,4 +1,4 @@
-# EasyTier Mobile
+# EasyTier Magisk Module
 
 面向 Android 的非官方 [EasyTier](https://github.com/EasyTier/EasyTier) 模块，支持 Magisk 和 KernelSU。可同时连接多个网络，查看虚拟 IP、在线对端和收发流量，并为每个网络单独设置省电策略。
 
@@ -9,8 +9,8 @@
 
 适用于 **Android 9 及以上的 ARM64 设备**。
 
-1. 登录 GitHub，打开 [GitHub Actions](https://github.com/AkagiYui/easytier-magisk/actions/workflows/build.yml) 中最近一次成功的构建，从 **Artifacts** 下载 `easytier-magisk-arm64`。解压外层归档，取出模块 ZIP 和 SHA-256 校验文件。
-2. 用 Magisk 或 KernelSU 安装其中的 `EasyTier-Mobile-*-arm64.zip`，按提示重启。升级时直接覆盖安装，卸载会清除配置。
+1. 从 [最新 Release](https://github.com/AkagiYui/easytier-magisk/releases/latest) 下载文件名以 `-arm64.zip` 结尾的模块包，无需解压。
+2. 在 Magisk 或 KernelSU 中从本地安装，按提示重启。升级时直接覆盖安装，卸载会清除配置。
 
 ## 界面预览
 

@@ -12,7 +12,7 @@ const path = require("path"),
   try {
     cp.execFileSync("unzip", [
       "-oq",
-      path.resolve("dist/EasyTier-Mobile-" + require("../package.json").version + "-arm64.zip"),
+      path.resolve("dist/EasyTier-Magisk-Module-" + require("../package.json").version + "-arm64.zip"),
       "webroot/*",
       "-d",
       home,
@@ -90,6 +90,12 @@ const path = require("path"),
       if (await p.getByRole("alert").count())
         throw Error(await p.getByRole("alert").innerText());
     }
+    const product = "EasyTier Magisk Module";
+    assert.equal(await p.title(), product);
+    await p.getByText(product, { exact: true }).waitFor();
+    await click("运行记录");
+    await p.getByText(product + " " + require("../package.json").version, { exact: false }).waitFor();
+    await click("概览");
     await click("新建配置");
     await open("TOML 配置");
     await p

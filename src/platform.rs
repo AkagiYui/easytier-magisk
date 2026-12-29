@@ -84,9 +84,9 @@ pub fn wake(on: bool) -> bool {
         return false;
     }
     let (path, v) = if on {
-        ("wake_lock", "EasyTierMobile.charging 120000000000")
+        ("wake_lock", "EasyTierMagiskModule.charging 120000000000")
     } else {
-        ("wake_unlock", "EasyTierMobile.charging")
+        ("wake_unlock", "EasyTierMagiskModule.charging")
     };
     fs::write(format!("/sys/power/{path}"), v).is_ok()
 }

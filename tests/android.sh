@@ -5,6 +5,8 @@ set -eu
 mkdir -p /system/bin /data/adb/modules/easytier_mobile
 cd /data/adb/modules/easytier_mobile
 unzip -qo /tmp/module.zip
+grep -Fxq 'name=EasyTier Magisk Module' module.prop
+grep -Fxq 'id=easytier_mobile' module.prop
 export PATH=/system/bin:$PATH
 printf '#!/bin/sh\necho 1\n' >/system/bin/getprop
 printf '#!/bin/sh\necho "  mWakefulness=Asleep"\n' >/system/bin/dumpsys

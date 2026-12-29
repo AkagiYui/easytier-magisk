@@ -19,8 +19,8 @@ for bin in ['bin/easytier-core','bin/easytier-manager']:
 entries['webroot/index.html']=(base/'ui/index.html').read_bytes()
 for name in ['index.js','index.css']:entries['webroot/'+name]=(base/'cache/webroot'/name).read_bytes()
 entries['licenses/Preact.txt']=(base/'node_modules/preact/LICENSE').read_bytes()
-entries['build.json']=json.dumps(dict(version=version,core='v2.7.2',mobile_core=metadata,upstream='https://github.com/EasyTier/EasyTier/releases/tag/v2.7.2',sha256={k:digest(v) for k,v in entries.items()}),indent=2).encode()
-dest=base/'dist'/f'EasyTier-Mobile-{version}-arm64.zip'
+entries['build.json']=json.dumps(dict(name='EasyTier Magisk Module',version=version,core='v2.7.2',mobile_core=metadata,upstream='https://github.com/EasyTier/EasyTier/releases/tag/v2.7.2',sha256={k:digest(v) for k,v in entries.items()}),indent=2).encode()
+dest=base/'dist'/f'EasyTier-Magisk-Module-{version}-arm64.zip'
 dest.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(dest,'w') as z:
  for name,data in sorted(entries.items()):

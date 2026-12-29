@@ -1,6 +1,7 @@
 import { advanced, Options, Text, Toggle, Transfer } from "./advanced";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { version } from "../package.json";
 import "./style.css";
 
 function blank() {
@@ -1155,7 +1156,7 @@ function App() {
           <header>
             <span class="brand">
               <Icon i={1} />
-              EasyTier
+              {document.title}
             </span>
             <button
               class="icon"
@@ -1256,7 +1257,7 @@ function App() {
                       )}
                     </article>
                   ))}
-                  <p>EasyTier Mobile 0.3.0 · Core 2.7.2 移动版</p>
+                  <p>{document.title} {version} · Core 2.7.2 移动版</p>
                 </>
               )}
             </>
